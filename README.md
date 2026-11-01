@@ -2,7 +2,7 @@
 
 A standalone thermostat for a 2-pipe fan coil unit (FCU), running ESPHome on a Sonoff NSPanel US with a custom Nextion screen.
 
-<img width="1380" height="1610" alt="all_screens" src="https://github.com/user-attachments/assets/7d769c3b-47f4-4166-8c62-637e89717c8a" />
+<img width="1380" height="1610" alt="all_screens" src="https://github.com/user-attachments/assets/73b21bb0-5818-4070-ba65-ac6ce5c6088d" />
 
 
 ## Features
