@@ -44,7 +44,7 @@
 substitutions:
   # ---- Identity -------------------------------------------------------------
   name: "nsp3"                          # keep the existing device name for a clean OTA + HA match
-  friendly_name: "nsp3"                 # HA entity ids were renamed in HA to thermostat_* (e.g.
+  friendly_name: "Thermostat"           # HA entity ids were renamed in HA to thermostat_* (e.g.
                                         # switch.thermostat_fan_speed); they survive reflashes. Don't
                                         # use HA's "Recreate entity IDs" on this device.
 
@@ -257,6 +257,14 @@ globals:
     type: uint32_t
     restore_value: false
     initial_value: "0"
+  - id: ui_heal                     # bumps every minute -> resend every value (self-heal)
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: ui_heal_full                # that resend includes the full-screen background
+    type: bool
+    restore_value: false
+    initial_value: "false"
   - id: cur_page                    # page the display is showing (reported by sendme)
     type: int
     restore_value: false
@@ -681,6 +689,18 @@ interval:
             - script.execute: apply_changeover_transition
             - script.execute: refresh_ui
 
+  # Self-heal: once a minute resend every value on the current page, in case the panel
+  # missed a command. The full-screen background is only resent while the screen is
+  # dimmed (every 5 minutes), so nobody sees the repaint.
+  - interval: 60s
+    then:
+      - lambda: |-
+          static uint32_t n = 0;
+          n++;
+          id(ui_heal_full) = id(screen_state) != 0 && (n % 5) == 0;
+          id(ui_heal)++;
+      - script.execute: refresh_ui
+
   # Screen: dims after the idle time; never turns off.
   # Settings pages return to home after the settings timeout.
   - interval: 1s
@@ -751,6 +771,18 @@ display:
     uart_id: tf_uart
     tft_url: ${tft_url}
     update_interval: never
+    # Pace commands. A state change repaints the whole screen and then ~90 components; sent
+    # back-to-back they arrive while the panel is still drawing and overflow its serial
+    # buffer, which silently drops commands (stale mode icons, wrong dial colour).
+    command_spacing: 10ms
+    on_buffer_overflow:
+      # The panel lost commands: forget what was sent and send the whole page again.
+      - logger.log:
+          level: WARN
+          format: "Display serial buffer overflow - resending the page"
+      - delay: 300ms
+      - lambda: id(ui_epoch)++;
+      - script.execute: refresh_ui
     on_setup:
       - lambda: |-
           id(ui_ready) = true;
@@ -1216,7 +1248,9 @@ script:
     then:
       - if:
           condition:
-            lambda: return id(ui_ready) && !id(disp)->is_sleeping();   # commands sent asleep are dropped
+            # The driver silently drops commands before it is set up or while asleep; never
+            # record those as sent (the panel never sleeps, this is belt and braces).
+            lambda: return id(ui_ready) && id(disp)->is_setup() && !id(disp)->is_sleeping();
           then:
             - lambda: |-
                 auto *d = id(disp);
@@ -1225,6 +1259,16 @@ script:
                 static uint32_t epoch = 0xFFFFFFFF;
                 static std::vector<std::pair<std::string, std::string>> cache;
                 if (epoch != id(ui_epoch)) { epoch = id(ui_epoch); cache.clear(); }
+                static uint32_t heal = 0;
+                if (heal != id(ui_heal)) {         // self-heal: forget what was sent (keep the
+                  heal = id(ui_heal);              // background unless this is a full heal)
+                  const bool full = id(ui_heal_full);
+                  cache.erase(std::remove_if(cache.begin(), cache.end(),
+                                             [full](const std::pair<std::string, std::string> &e) {
+                                               return full || e.first != "pic:bg";
+                                             }),
+                              cache.end());
+                }
                 auto changed = [&](const std::string &key, const std::string &v) {
                   for (auto &e : cache) {
                     if (e.first != key) continue;
@@ -1273,8 +1317,9 @@ script:
                 if (pg == ${pg_home}) {
                   // ---- status + dial palette: blue while cooling, amber while heating, slate otherwise
                   std::string st = "IDLE"; int st_col = ${c_dim}; int pal = 0;
-                  if (id(fault) == 1) { st = "SENSOR FAULT"; st_col = ${c_fault}; }
+                  if (id(fault) == 1) { st = "NO SENSOR"; st_col = ${c_fault}; }   // longest word that fits the 100 px box
                   else if (id(relay_fan_valve).state && id(call_state) == 0) { st = "FAN"; st_col = ${c_text}; }
+                  else if (m_off && id(plant_off)) st = "STANDBY";   // turned off by the plant (water inactive)
                   else if (m_off) st = "OFF";
                   else if (id(call_state) == 1) { st = "COOLING"; st_col = ${c_cool_soft}; pal = 1; }
                   else if (id(call_state) == 2) { st = "HEATING"; st_col = ${c_heat_soft}; pal = 2; }
