@@ -2,7 +2,7 @@
 
 A standalone thermostat for a 2-pipe fan coil unit (FCU). It runs ESPHome on a Sonoff NSPanel US with a custom Nextion screen.
 
-<img width="720" alt="Thermostat screens" src="https://github.com/user-attachments/assets/73b21bb0-5818-4070-ba65-ac6ce5c6088d" />
+![Home screen states](docs/home_states.png)
 
 ## Features
 
@@ -11,7 +11,9 @@ A standalone thermostat for a 2-pipe fan coil unit (FCU). It runs ESPHome on a S
 - **Seasonal changeover.** When the loop water moves into a new band (cooling, heating or inactive), the mode switches once. You can change the mode by hand at any time, and that choice stands until the next real change.
 - **Auto fan speed.** During a call, the fan steps up to High when the room is more than a set number of degrees from the setpoint. After every call the speed returns to Low.
 - **Settings on the panel.** Hold both hardware buttons for 2 seconds to open Settings: setpoints, fan options, screen, sensors, Wi-Fi and About. Every setting is also exposed in Home Assistant.
-- **Dark home screen.** The screen dims when idle and never turns off. A touch while dimmed restores brightness and acts on that touch.
+- **Gear dial home screen.** The dial face turns blue when cooling, amber when heating and grey otherwise. The status line reads COOLING, HEATING, IDLE, OFF, FAN, STANDBY (the plant turned the unit off) or NO SENSOR. The loop-water coil icon in the header takes the colour of the plant mode, and the fan icon is white on High and grey on Low.
+- **Always ready.** The screen dims when idle and never turns off. A touch or a hardware button press while dimmed restores brightness and acts on that press.
+- **Self-healing display.** Commands to the screen are paced to avoid overrunning its serial buffer. If an overrun is reported, or once a minute regardless, the firmware resends the current state, so the screen cannot stay out of step with the thermostat.
 
 ## Files
 
@@ -21,7 +23,8 @@ A standalone thermostat for a 2-pipe fan coil unit (FCU). It runs ESPHome on a S
 | `thermostat_us.HMI` | Nextion Editor project |
 | `thermostat_us.tft` | Compiled screen file, ready to upload |
 | `tft_server.py` | Small web server used to upload the screen file (see Install) |
-| `Thermostat_Operating_Parameters.pdf` | Operating parameters reference |
+| `Thermostat_Operating_Parameters.pdf` | One-page operating parameters sheet |
+| `docs/` | Screen renderings |
 
 ## Install
 
@@ -32,7 +35,7 @@ A standalone thermostat for a 2-pipe fan coil unit (FCU). It runs ESPHome on a S
    ```
    The server prints the `tft_url` to use. It listens on port 80 by default; change `PORT` at the top of the script if that is taken.
 3. **Flash the firmware.** Add your secrets (below), set `tft_url` in `thermostat.yaml`, and install it from the ESPHome dashboard.
-4. **Load the screen.** In Home Assistant, open the device page and press **Update Display Firmware**. It takes about 6 minutes.
+4. **Load the screen.** In Home Assistant, open the device page and press **Update Display Firmware**. It takes about 9 minutes.
 
 > [!NOTE]
 > Why not host the file in Home Assistant? ESPHome's Nextion uploader needs a plain-HTTP server that answers `HEAD` and `Range` requests. Recent Home Assistant releases return 404 to `HEAD` on `/local`, and the uploader cannot use HTTPS. `tft_server.py` handles both. Any nginx or Caddy server also works.
@@ -45,8 +48,8 @@ A standalone thermostat for a 2-pipe fan coil unit (FCU). It runs ESPHome on a S
 wifi_ssid: "YourWiFiSSID"
 wifi_password: "YourWiFiPassword"
 api_key: "your-base64-api-encryption-key"
-ota_pass: "YourOTAPassword"
-ap_pass: "YourFallbackAPPassword"
+ota_password: "YourOTAPassword"
+ap_password: "YourFallbackAPPassword"
 ```
 
 ## Home Assistant entities
@@ -78,6 +81,10 @@ Everything you are likely to change is in the `substitutions:` block at the top 
 - the hardware pins.
 
 The first-boot defaults are stored on the device. After the first boot, change them from Home Assistant or from the panel.
+
+## Screens
+
+![All screens](docs/all_screens.png)
 
 ## Hardware
 

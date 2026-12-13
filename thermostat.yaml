@@ -7,7 +7,7 @@
 #  controlling the FCU on its own.
 #
 #  Display: thermostat_us.tft, compiled from thermostat_us.HMI in this folder
-#  (built from hmi_src/layout.py — the display contract below must match it).
+#  (the page and component ids in the display contract below must match it).
 #
 #  Changeover (from the loop-water temperature):
 #      water < Cool Below  -> Cooling  -> COOL
@@ -50,9 +50,9 @@ substitutions:
 
   # ---- Display firmware -------------------------------------------------------
   # Plain HTTP with HEAD + Range support (HA 2026's /local returns 404 to HEAD,
-  # which the uploader needs). Served by tft_serve.py on the Mac.
+  # which the uploader needs). Served by tft_server.py.
   tft_url: "http://10.10.10.15:8088/thermostat_us.tft"
-  display_version: "1.0"            # must match DISPLAY_VERSION in hmi_src/layout.py
+  display_version: "1.0"            # must match the version shown on the boot screen
 
   # ---- Home Assistant inputs -------------------------------------------------
   ha_supply_water_entity: "sensor.hvac_supply_water_temperature"   # °F
@@ -100,7 +100,7 @@ substitutions:
   combo_hold_ms: "2000"             # hold both hardware buttons this long for settings
   short_press_max_ms: "1000"        # a press longer than this is not a setpoint step
 
-  # ---- Display contract (generated from hmi_src/layout.py — do not edit) ------
+  # ---- Display contract (must match thermostat_us.HMI — do not edit) -------------
   pg_boot: "0"
   pg_home: "1"
   pg_settings: "2"
@@ -182,14 +182,14 @@ api:
 
 ota:
   - platform: esphome
-    password: !secret ota_pass
+    password: !secret ota_password
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   reboot_timeout: 0s                # never reboot because Wi-Fi is gone
   ap:
-    password: !secret ap_pass
+    password: !secret ap_password
 
 captive_portal:
 

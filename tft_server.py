@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Serves this folder over plain HTTP with HEAD and Range support (what ESPHome's Nextion uploader needs).
-Run from the folder holding thermostat_us.tft:   python3 tft_serve.py      (Ctrl+C to stop)"""
+Run from the folder holding thermostat_us.tft:   python3 tft_server.py      (Ctrl+C to stop)"""
 import http.server, os, re, socket
 
 PORT = 80
